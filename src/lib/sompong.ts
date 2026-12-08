@@ -1,7 +1,16 @@
 import birthFortuneJson from "../data/birth-fortune.json";
 import sompongJson from "../data/sompong.json";
-import { isSupportedYear, isValidDateParts, toCommonEra } from "./civil-date";
-import { isBeforeSongkran, zodiacIdFromDate, zodiacIdFromYearNumber, zodiacYearNumber, type ZodiacId } from "./zodiac-year";
+import { isSupportedYear, isValidDateParts, toCommonEra, weekdayName } from "./civil-date";
+import { formatThaiLunarLine, isLunarSupportedYear, LUNAR_YEAR_MAX, LUNAR_YEAR_MIN, thaiLunarFromGregorian, type ThaiLunarDate } from "./thai-lunar";
+import {
+  assignZodiac,
+  DEFAULT_ZODIAC_RULE,
+  zodiacDateNote,
+  zodiacIdFromYearNumber,
+  zodiacYearOnlyNote,
+  type ZodiacId,
+  type ZodiacRule,
+} from "./zodiac-year";
 
 /** สเกลคะแนนที่ไฟล์ข้อมูลกำหนด: 5 ดีมาก, 4 ดี, 3 ปานกลาง, 2 พออยู่ได้, 1 ไม่ดี */
 export const SOMPONG_SCORE_LABEL: Record<number, string> = {
@@ -104,8 +113,9 @@ export type PersonView = {
   yearName: string;
   animal: string;
   zodiacYear: number;
-  beforeSongkran: boolean;
   fromYearOnly: boolean;
+  zodiacNote: string;
+  lunarLabel: string | null;
 };
 
 export type SombatView = {
@@ -150,10 +160,14 @@ function scoreReading(score: number, summary: string, uncertain = false): ScoreR
 function resolvePerson(
   query: PersonQuery,
   who: string,
+  rule: ZodiacRule,
 ): { ok: true; person: PersonView; short: string } | { ok: false; message: string } {
   let zodiacYear: number;
-  let beforeSongkran = false;
   let fromYearOnly = false;
+  let zodiacNote = "";
+  let lunar: ThaiLunarDate | null = null;
+  let civilWeekday = "";
+  let id: ZodiacId;
 
   if (query.kind === "year") {
     if (!Number.isInteger(query.year)) {
@@ -164,21 +178,40 @@ function resolvePerson(
     if (!isSupportedYear(zodiacYear)) {
       return { ok: false, message: `ปีเกิดของ${who}ควรเป็น ค.ศ. 1800–2199 หรือ พ.ศ. 2343–2742` };
     }
+    id = zodiacIdFromYearNumber(zodiacYear);
+    zodiacNote = zodiacYearOnlyNote(zodiacYear);
   } else {
-    if (!isValidDateParts(query.year, query.month, query.day) || !isSupportedYear(query.year)) {
+    if (!isValidDateParts(query.year, query.month, query.day)) {
       return { ok: false, message: `วันเกิดของ${who}ไม่ถูกต้อง` };
     }
-    beforeSongkran = isBeforeSongkran(query.month, query.day);
-    zodiacYear = zodiacYearNumber(query.year, query.month, query.day);
+    if (!isLunarSupportedYear(query.year)) {
+      return {
+        ok: false,
+        message: `วันเกิดของ${who}ที่แปลงเป็นวันจันทรคติได้ในแอปนี้อยู่ระหว่าง ค.ศ. ${LUNAR_YEAR_MIN} ถึง ${LUNAR_YEAR_MAX}`,
+      };
+    }
+    const zodiac = assignZodiac(query.year, query.month, query.day, rule);
+    zodiacYear = zodiac.zodiacYear;
+    id = zodiac.id;
+    zodiacNote = zodiacDateNote(zodiac);
+    lunar = thaiLunarFromGregorian(query.year, query.month, query.day);
+    civilWeekday = weekdayName(query.year, query.month, query.day);
   }
 
-  const id =
-    query.kind === "date" ? zodiacIdFromDate(query.year, query.month, query.day) : zodiacIdFromYearNumber(zodiacYear);
   const named = sompong.years.find((item) => item.id === id);
   const animal = animals.years.find((item) => item.id === id);
   if (!named || !animal) {
     return { ok: false, message: `ไม่พบปีนักษัตรของ${who}` };
   }
+  const lunarLabel = lunar
+    ? formatThaiLunarLine({
+        weekday: civilWeekday,
+        phase: lunar.phase,
+        kham: lunar.kham,
+        lunarMonth: lunar.lunarMonth,
+        yearName: named.name_th,
+      })
+    : null;
 
   return {
     ok: true,
@@ -187,8 +220,9 @@ function resolvePerson(
       yearName: named.name_th,
       animal: animal.animal_th,
       zodiacYear,
-      beforeSongkran,
       fromYearOnly,
+      zodiacNote,
+      lunarLabel,
     },
   };
 }
@@ -213,10 +247,11 @@ function sombatView(entry: SombatEntry | undefined): SombatView | null {
 export function readSompong(
   first: PersonQuery,
   second: PersonQuery,
+  zodiacRule: ZodiacRule = DEFAULT_ZODIAC_RULE,
 ): { ok: true; reading: SompongReading } | { ok: false; message: string } {
-  const left = resolvePerson(first, "คนที่ 1");
+  const left = resolvePerson(first, "คนที่ 1", zodiacRule);
   if (!left.ok) return left;
-  const right = resolvePerson(second, "คนที่ 2");
+  const right = resolvePerson(second, "คนที่ 2", zodiacRule);
   if (!right.ok) return right;
 
   const typeLeft = groupName(sompong.type_groups.types, left.short);

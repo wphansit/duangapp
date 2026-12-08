@@ -3,9 +3,12 @@
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { ShortNote } from "@/components/Disclaimer";
 import { BulletList, FieldList, UncertainMark } from "@/components/fortune/Marks";
-import { THAI_MONTHS, parseIsoDate } from "@/lib/civil-date";
+import { ZodiacRuleField } from "@/components/fortune/ZodiacRuleField";
+import { monthCalendarMode } from "@/config/month-calendar";
+import { parseIsoDate } from "@/lib/civil-date";
 import { readBirth, type BirthReading } from "@/lib/birth-reading";
-import { SONGKRAN_DAY, SONGKRAN_MONTH } from "@/lib/zodiac-year";
+import { LUNAR_YEAR_MAX, LUNAR_YEAR_MIN } from "@/lib/thai-lunar";
+import { DEFAULT_ZODIAC_RULE, type ZodiacRule } from "@/lib/zodiac-year";
 
 const ratingClass: Record<string, string> = {
   ดีมาก: "text-gold",
@@ -23,6 +26,7 @@ function joinThai(items: string[]): string {
 
 export function BirthReader() {
   const [date, setDate] = useState("");
+  const [rule, setRule] = useState<ZodiacRule>(DEFAULT_ZODIAC_RULE);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState<BirthReading | null>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
@@ -35,7 +39,7 @@ export function BirthReader() {
       setError("กรอกวันเดือนปีเกิดก่อนเปิดอ่าน");
       return;
     }
-    const result = readBirth(parsed);
+    const result = readBirth({ ...parsed, zodiacRule: rule });
     if (!result.ok) {
       setReading(null);
       setError(result.message);
@@ -53,12 +57,22 @@ export function BirthReader() {
     <div className="space-y-6">
       <aside className="panel space-y-2 p-4 text-sm leading-relaxed text-mist">
         <p>
-          ปีนักษัตรเปลี่ยนวันสงกรานต์ที่ {SONGKRAN_DAY} {THAI_MONTHS[SONGKRAN_MONTH - 1]} คนเกิดก่อนวันนี้ใช้ปีนักษัตรของปีก่อนหน้า
-          คนเกิดในวันนี้เป็นต้นไปใช้ปีนักษัตรของปีนั้น
+          ปีนักษัตรตามโหราศาสตร์ไทยเปลี่ยนวันขึ้น ๑ ค่ำ เดือน ๕ ซึ่งเลื่อนไปมาในช่วงมีนาคมถึงเมษายน
+          ไม่ใช่วันสงกรานต์ที่ 13 เมษายน และไม่ใช่ตรุษจีน
         </p>
         <p>
-          เลขเดือนในตำราถูกจับกับเดือนปฏิทินสากล มกราคมเป็นเดือน 1 ถึงธันวาคมเป็นเดือน 12
-          เพราะตำราไม่ได้ระบุว่าเดือนนั้นเป็นจันทรคติหรือสุริยคติ
+          สูติบัตรและปฏิทินหลวงเปลี่ยนปีนักษัตรวันขึ้น ๑ ค่ำ เดือนอ้าย ซึ่งมักตกในช่วงพฤศจิกายนถึงธันวาคม
+          สลับเกณฑ์ได้ด้านล่าง
+        </p>
+        <p>
+          {monthCalendarMode === "thai-lunar"
+            ? "กลุ่มเดือนในตำราใช้เดือนจันทรคติไทย เดือนอ้ายเป็นเดือน 1 เดือนยี่เป็นเดือน 2 ไปจนถึงเดือน 12 ปีที่มีเดือน ๘๘ จะนับเดือนนั้นรวมกับเดือน 8 เพราะตำราไม่ได้แยกกลุ่มไว้"
+            : "กลุ่มเดือนในตำราถูกจับกับเดือนปฏิทินสากล มกราคมเป็นเดือน 1 ถึงธันวาคมเป็นเดือน 12"}
+        </p>
+        <p>
+          วันจันทรคติคำนวณตามสุริยยาตร์ และตรวจกับวันมาฆบูชา วันวิสาขบูชา วันอาสาฬหบูชาได้ในช่วง ค.ศ. {LUNAR_YEAR_MIN}–
+          {LUNAR_YEAR_MAX} บางปีที่วันอธิกวารถูกย้ายไปปีข้างเคียง (เช่น พ.ศ. 2542–2543 และ 2558–2559) ขึ้นแรมอาจคลาดจากปฏิทินที่เผยแพร่หนึ่งวัน
+          ไม่ได้กรอกเวลาเกิด จึงใช้วันที่ตามปฏิทิน ไม่ตัดตอนพระอาทิตย์ขึ้น
         </p>
       </aside>
 
@@ -73,8 +87,8 @@ export function BirthReader() {
             type="date"
             autoComplete="bday"
             required
-            min="1800-01-01"
-            max="2199-12-31"
+            min={`${LUNAR_YEAR_MIN}-01-01`}
+            max={`${LUNAR_YEAR_MAX}-12-31`}
             value={date}
             onChange={(event) => {
               setDate(event.target.value);
@@ -85,8 +99,11 @@ export function BirthReader() {
             className="mt-2 w-full rounded-2xl border border-gold/30 bg-night/70 px-4 py-3 text-base text-cream"
           />
           <p id="birth-hint" className="mt-2 text-xs text-mist/80">
-            วันในสัปดาห์คำนวณจากวันที่กรอก
+            วันในสัปดาห์และวันจันทรคติคำนวณจากวันที่กรอก
           </p>
+        </div>
+        <ZodiacRuleField name="birth-zodiac-rule" value={rule} onChange={setRule} />
+        <div>
           {error ? (
             <p id="birth-error" role="alert" className="mt-2 text-sm text-blush">
               {error}
@@ -119,7 +136,8 @@ function BirthResult({
         <h2 ref={resultRef} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-cream outline-none">
           {reading.dateLabel}
         </h2>
-        <p className="mt-2 text-2xl font-semibold text-gold">
+        <p className="mt-2 text-lg text-gold">{reading.lunarLabel}</p>
+        <p className="mt-3 text-2xl font-semibold text-cream">
           {reading.yearName} · {reading.animal}
         </p>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
@@ -143,11 +161,12 @@ function BirthResult({
             </dd>
           </div>
         </dl>
-        <p className="mt-4 text-sm leading-relaxed text-mist">
-          {reading.beforeSongkran
-            ? `เกิดก่อนสงกรานต์ จึงนับเป็นปีนักษัตร ค.ศ. ${reading.zodiacYear}`
-            : `นับเป็นปีนักษัตร ค.ศ. ${reading.zodiacYear} เพราะเกิดตั้งแต่วันสงกรานต์เป็นต้นไป`}
-        </p>
+        <p className="mt-4 text-sm leading-relaxed text-mist">{reading.zodiacNote}</p>
+        {reading.countedAsBookMonth ? (
+          <p className="mt-2 text-sm leading-relaxed text-mist">
+            เดือน ๘๘ เป็นเดือนอธิกมาส กลุ่มเดือนนับรวมกับเดือน 8
+          </p>
+        ) : null}
       </div>
 
       <article className="panel p-5">

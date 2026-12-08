@@ -1,19 +1,19 @@
 import { THAI_MONTHS } from "../lib/civil-date";
+import { thaiLunarFromGregorian } from "../lib/thai-lunar";
 
 /**
  * จุดเดียวที่ผูกเลขเดือนในตำรากับปฏิทิน
  *
- * ตำราไม่ได้บอกว่าเลขเดือนเป็นจันทรคติหรือสุริยคติ
- * โหมดเริ่มต้น "gregorian" ให้เดือน 1 = มกราคม ... เดือน 12 = ธันวาคม
- * ถ้าภายหลังจะสลับเป็นเดือนแบบอื่น ให้เพิ่มโหมดและตารางแปลงในไฟล์นี้
+ * โหมด "thai-lunar" (ค่าเริ่มต้น): เดือน 1 = เดือนอ้าย ... เดือน 12 = เดือนสิบสอง
+ * ปีอธิกมาสมีเดือน ๘๘ ตำราไม่ได้แยกกลุ่มเดือนไว้ จึงนับเดือน ๘๘ รวมกับเดือน 8
+ * โหมด "gregorian": เดือน 1 = มกราคม ... เดือน 12 = ธันวาคม
  */
-export const monthCalendarMode = "gregorian" as const;
+export type MonthCalendarMode = "thai-lunar" | "gregorian";
 
-export type MonthCalendarMode = typeof monthCalendarMode;
+export const monthCalendarMode: MonthCalendarMode = "thai-lunar";
 
 export type MonthGroupId = "g1" | "g2" | "g3" | "g4";
 
-/** เดือนปฏิทินเกรกอเรียน → เลขเดือนที่ตำราใช้ */
 export const gregorianMonthToBookMonth = {
   1: 1,
   2: 2,
@@ -29,18 +29,36 @@ export const gregorianMonthToBookMonth = {
   12: 12,
 } as const;
 
-export function calendarMonthToBookMonth(
-  calendarMonth: number,
+export const lunarBookMonthNames: Record<number, string> = {
+  1: "เดือนอ้าย",
+  2: "เดือนยี่",
+  3: "เดือน 3",
+  4: "เดือน 4",
+  5: "เดือน 5",
+  6: "เดือน 6",
+  7: "เดือน 7",
+  8: "เดือน 8",
+  9: "เดือน 9",
+  10: "เดือน 10",
+  11: "เดือน 11",
+  12: "เดือน 12",
+  88: "เดือน ๘๘",
+};
+
+export function bookMonthForDate(
+  year: number,
+  month: number,
+  day: number,
   mode: MonthCalendarMode = monthCalendarMode,
 ): number {
-  if (!Number.isInteger(calendarMonth) || calendarMonth < 1 || calendarMonth > 12) {
-    throw new Error(`เดือนไม่ถูกต้อง: ${calendarMonth}`);
-  }
   if (mode === "gregorian") {
-    return gregorianMonthToBookMonth[calendarMonth as keyof typeof gregorianMonthToBookMonth];
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      throw new Error(`เดือนไม่ถูกต้อง: ${month}`);
+    }
+    return gregorianMonthToBookMonth[month as keyof typeof gregorianMonthToBookMonth];
   }
-  const unreachable: never = mode;
-  return unreachable;
+  const lunarMonth = thaiLunarFromGregorian(year, month, day).lunarMonth;
+  return lunarMonth === 88 ? 8 : lunarMonth;
 }
 
 export function monthGroupIdForBookMonth(
@@ -54,19 +72,9 @@ export function monthGroupIdForBookMonth(
   return group;
 }
 
-export function monthGroupIdForCalendarMonth(
-  calendarMonth: number,
-  lookup: Readonly<Record<string, { group: string }>>,
-  mode?: MonthCalendarMode,
-): MonthGroupId {
-  return monthGroupIdForBookMonth(calendarMonthToBookMonth(calendarMonth, mode), lookup);
-}
-
-/** ชื่อเดือนสำหรับโชว์ ผูกกับโหมดปฏิทินปัจจุบัน */
 export function describeBookMonth(bookMonth: number, mode: MonthCalendarMode = monthCalendarMode): string {
   if (mode === "gregorian") {
     return THAI_MONTHS[bookMonth - 1] ?? String(bookMonth);
   }
-  const unreachable: never = mode;
-  return unreachable;
+  return lunarBookMonthNames[bookMonth] ?? String(bookMonth);
 }
