@@ -6,7 +6,7 @@ import { HeaderLinks } from "@/components/SiteNav";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-gold/15 bg-night/80 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex items-center gap-2 text-cream" aria-label="ไปหน้าแรก ดวงแอป">
           <DuangMark className="h-8 w-8 text-gold" />
           <span className="text-lg font-semibold">ดวงแอป</span>
