@@ -5,6 +5,24 @@ import { tarotDeck } from "@/data/tarot-cards";
 
 const ready = [
   {
+    href: "/birth",
+    title: "ดวงตามวัน-ปีเกิด",
+    description: "กรอกวันเกิดเพื่ออ่านปีนักษัตร วันในสัปดาห์ และกลุ่มเดือน จากคำสรุปในตำราพรหมชาติ",
+    icon: "calendar" as const,
+  },
+  {
+    href: "/sompong",
+    title: "ดูสมพงศ์คู่",
+    description: "เทียบปีเกิดสองคน ดูประเภท ธาตุ สมพงศ์สมบัติ และคู่ภาพปีเกิด",
+    icon: "pair" as const,
+  },
+  {
+    href: "/lucky-colors",
+    title: "สีมงคลประจำวัน",
+    description: "สีทั้งเจ็ดวันตามตำราพรหมชาติ เป็นคนละชุดกับสีประจำวันที่คุ้นกันทั่วไป",
+    icon: "palette" as const,
+  },
+  {
     href: "/phone",
     title: "วิเคราะห์เบอร์โทร",
     description: "กรอกเบอร์มือถือ 10 หลัก แล้วอ่านผลรวม เลขแกน และคู่เลขที่เรียงกัน พร้อมคะแนนรวม",
@@ -61,7 +79,8 @@ export default function HomePage() {
         <h1 className="mt-2 text-4xl font-semibold text-cream">ดวงแอป</h1>
         <p className="mt-1 text-sm tracking-[0.18em] text-gold/80">DuangApp</p>
         <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-mist">
-          พื้นที่เงียบๆ สำหรับอ่านจังหวะของเบอร์โทร เปิดไพ่ทาโร่ และเขย่าเซียมซี ถ้อยคำทั้งชุดเขียนขึ้นใหม่ในดวงแอป
+          พื้นที่เงียบๆ สำหรับอ่านวันเกิด ปีนักษัตร คู่สมพงศ์ สีมงคล เบอร์โทร ไพ่ทาโร่ และเซียมซี
+          ถ้อยคำทั้งชุดเขียนขึ้นใหม่ในดวงแอป
         </p>
         <ul className="mx-auto mt-6 grid max-w-sm grid-cols-3 gap-2 text-center">
           <li className="panel px-2 py-3">

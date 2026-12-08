@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-type IconName = "phone" | "cards" | "sticks" | "moon" | "mask" | "image" | "scroll" | "bag";
+type IconName = "phone" | "cards" | "sticks" | "moon" | "mask" | "image" | "scroll" | "bag" | "calendar" | "pair" | "palette";
 
 function Icon({ name }: { name: IconName }) {
   const common = {
@@ -50,6 +50,30 @@ function Icon({ name }: { name: IconName }) {
       <>
         <path {...common} d="M7 9h10l-.8 9.5H7.8z" />
         <path {...common} d="M9.5 9V7.5a2.5 2.5 0 0 1 5 0V9" />
+      </>
+    ),
+    calendar: (
+      <>
+        <rect {...common} x="5" y="6.5" width="14" height="12.5" rx="1.5" />
+        <path {...common} d="M5 10.5h14M8.5 4.5v3.5M15.5 4.5v3.5" />
+      </>
+    ),
+    pair: (
+      <>
+        <circle {...common} cx="9" cy="9.5" r="2.2" />
+        <circle {...common} cx="15.2" cy="9.5" r="2.2" />
+        <path {...common} d="M6.2 16.4c.5-1.6 1.7-2.5 2.8-2.5s2.3.9 2.8 2.5M13 16.4c.5-1.6 1.6-2.5 2.6-2.5 1 0 1.9.7 2.4 1.8" />
+      </>
+    ),
+    palette: (
+      <>
+        <path
+          {...common}
+          d="M12 5.2a6.6 6.6 0 0 0-4.7 11.1c.5.4 1.2.1 1.3-.5.2-.5.1-.9 0-1.2-.3-.6.2-1.3.9-1.3H16a2.6 2.6 0 0 0 2.6-2.6A6.6 6.6 0 0 0 12 5.2z"
+        />
+        <circle cx="8.8" cy="10" r="0.8" fill="currentColor" />
+        <circle cx="11.6" cy="8.2" r="0.8" fill="currentColor" />
+        <circle cx="14.5" cy="10" r="0.8" fill="currentColor" />
       </>
     ),
   };

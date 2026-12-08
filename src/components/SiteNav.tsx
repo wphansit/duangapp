@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 
 const links = [
   { href: "/", label: "หน้าแรก", short: "หน้าแรก" },
+  { href: "/birth", label: "วันเกิด", short: "วันเกิด" },
+  { href: "/sompong", label: "สมพงศ์", short: "สมพงศ์" },
+  { href: "/lucky-colors", label: "สีมงคล", short: "สีมงคล" },
   { href: "/phone", label: "เบอร์โทร", short: "เบอร์" },
   { href: "/tarot", label: "ทาโร่", short: "ทาโร่" },
   { href: "/siamsi", label: "เซียมซี", short: "เซียมซี" },
@@ -18,7 +21,7 @@ export function HeaderLinks() {
   const pathname = usePathname();
 
   return (
-    <nav className="hidden items-center gap-1 md:flex" aria-label="หลัก">
+    <nav className="hidden items-center gap-1 overflow-x-auto md:flex" aria-label="หลัก">
       {links.map((link) => {
         const active = isActive(pathname, link.href);
         return (
@@ -26,7 +29,7 @@ export function HeaderLinks() {
             key={link.href}
             href={link.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-3 py-1.5 text-sm ${active ? "bg-gold/15 text-gold" : "text-mist hover:text-cream"}`}
+            className={`rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap ${active ? "bg-gold/15 text-gold" : "text-mist hover:text-cream"}`}
           >
             {link.label}
           </Link>
@@ -44,15 +47,15 @@ export function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-gold/20 bg-night/90 backdrop-blur md:hidden"
       aria-label="หลัก"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-4 pb-[env(safe-area-inset-bottom)]">
+      <ul className="mx-auto flex max-w-5xl overflow-x-auto px-1 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {links.map((link) => {
           const active = isActive(pathname, link.href);
           return (
-            <li key={link.href}>
+            <li key={link.href} className="min-w-[4.5rem] flex-1">
               <Link
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-16 items-center justify-center text-xs ${active ? "text-gold" : "text-mist"}`}
+                className={`flex h-16 items-center justify-center px-2 text-center text-xs whitespace-nowrap ${active ? "text-gold" : "text-mist"}`}
               >
                 {link.short}
               </Link>
