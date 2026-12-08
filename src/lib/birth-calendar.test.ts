@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import birthFortune from "../data/birth-fortune.json" with { type: "json" };
-import {
-  calendarMonthToBookMonth,
-  describeBookMonth,
-  monthCalendarMode,
-  monthGroupIdForCalendarMonth,
-} from "../config/month-calendar";
+import { bookMonthForDate, describeBookMonth, monthCalendarMode, monthGroupIdForBookMonth } from "../config/month-calendar";
 import { bangkokDateParts, isValidDateParts, weekdayName } from "./civil-date";
 import { readBirth } from "./birth-reading";
-import { isBeforeSongkran, zodiacIdFromDate, zodiacIdFromYearNumber, zodiacYearNumber } from "./zodiac-year";
+import { assignZodiac, zodiacIdFromYearNumber } from "./zodiac-year";
 
 const lookup = birthFortune.month_group_lookup as Record<string, { group: string }>;
 
@@ -29,28 +24,29 @@ const expectedGroup: Record<number, string> = {
 };
 
 describe("zodiac year", () => {
-  it("uses the year itself from 13 April onward", () => {
-    assert.equal(isBeforeSongkran(4, 13), false);
-    assert.equal(zodiacYearNumber(2024, 4, 13), 2024);
-    assert.equal(zodiacIdFromDate(2024, 4, 13), "marong");
-    assert.equal(zodiacIdFromDate(2020, 4, 13), "chuad");
-    assert.equal(zodiacIdFromDate(1984, 4, 13), "chuad");
-    assert.equal(zodiacIdFromDate(2016, 4, 13), "wok");
-    assert.equal(zodiacIdFromDate(2026, 12, 8), "mamia");
+  it("starts the astrology year on waxing 1 of lunar month 5", () => {
+    const before = assignZodiac(2026, 3, 18, "month-5");
+    const onBoundary = assignZodiac(2026, 3, 19, "month-5");
+    assert.equal(before.id, "masaeng");
+    assert.equal(before.zodiacYear, 2025);
+    assert.deepEqual(onBoundary.boundary, { year: 2026, month: 3, day: 19 });
+    assert.equal(onBoundary.id, "mamia");
+    assert.equal(onBoundary.zodiacYear, 2026);
+    assert.equal(assignZodiac(2024, 12, 31, "month-5").id, "marong");
+    assert.equal(assignZodiac(2020, 6, 1, "month-5").id, "chuad");
   });
 
-  it("uses the previous year before Songkran on 13 April", () => {
-    assert.equal(isBeforeSongkran(4, 12), true);
-    assert.equal(isBeforeSongkran(1, 1), true);
-    assert.equal(zodiacYearNumber(2024, 4, 12), 2023);
-    assert.equal(zodiacIdFromDate(2024, 4, 12), "tho");
-    assert.equal(zodiacIdFromDate(2024, 1, 1), "tho");
-    assert.equal(zodiacIdFromDate(2020, 4, 12), "kun");
-    assert.equal(zodiacIdFromDate(1996, 3, 1), "kun");
-    assert.equal(zodiacIdFromDate(2000, 2, 29), "tho");
+  it("starts the birth-certificate year on waxing 1 of lunar month 1", () => {
+    const january = assignZodiac(2026, 1, 3, "month-1");
+    assert.equal(january.id, "mamia");
+    assert.equal(january.zodiacYear, 2026);
+    assert.deepEqual(january.boundary, { year: 2025, month: 11, day: 21 });
+    const stillPrevious = assignZodiac(2025, 11, 20, "month-1");
+    assert.equal(stillPrevious.id, "masaeng");
+    assert.equal(stillPrevious.zodiacYear, 2025);
   });
 
-  it("maps a bare calendar year as the post-Songkran animal of that year", () => {
+  it("maps a bare calendar year to that year's animal, without a boundary", () => {
     assert.equal(zodiacIdFromYearNumber(2019), "kun");
     assert.equal(zodiacIdFromYearNumber(2025), "masaeng");
     assert.equal(zodiacIdFromYearNumber(1991), "mamae");
@@ -85,51 +81,75 @@ describe("weekday", () => {
 });
 
 describe("month group", () => {
-  it("defaults to Gregorian months and keeps the book lookup", () => {
-    assert.equal(monthCalendarMode, "gregorian");
-    for (let month = 1; month <= 12; month += 1) {
-      assert.equal(calendarMonthToBookMonth(month), month);
-      assert.equal(monthGroupIdForCalendarMonth(month, lookup), expectedGroup[month]);
-    }
-    assert.equal(describeBookMonth(1), "มกราคม");
-    assert.equal(describeBookMonth(4), "เมษายน");
+  it("defaults to the Thai lunar month and keeps the book lookup", () => {
+    assert.equal(monthCalendarMode, "thai-lunar");
+    assert.equal(bookMonthForDate(2026, 1, 3), 2);
+    assert.equal(bookMonthForDate(2023, 8, 1), 8);
+    assert.equal(monthGroupIdForBookMonth(2, lookup), "g4");
+    assert.equal(monthGroupIdForBookMonth(8, lookup), "g2");
+    assert.equal(describeBookMonth(1), "เดือนอ้าย");
+    assert.equal(describeBookMonth(2), "เดือนยี่");
+    assert.equal(describeBookMonth(12), "เดือน 12");
   });
 
-  it("rejects a month outside 1–12", () => {
-    assert.throws(() => calendarMonthToBookMonth(0));
-    assert.throws(() => calendarMonthToBookMonth(13));
+  it("can still map a Gregorian month when that mode is selected", () => {
+    for (let month = 1; month <= 12; month += 1) {
+      assert.equal(bookMonthForDate(2026, month, 1, "gregorian"), month);
+      assert.equal(monthGroupIdForBookMonth(month, lookup), expectedGroup[month]);
+    }
+    assert.equal(describeBookMonth(1, "gregorian"), "มกราคม");
+    assert.equal(describeBookMonth(4, "gregorian"), "เมษายน");
+  });
+
+  it("rejects a Gregorian month outside 1–12", () => {
+    assert.throws(() => bookMonthForDate(2026, 0, 1, "gregorian"));
+    assert.throws(() => bookMonthForDate(2026, 13, 1, "gregorian"));
   });
 });
 
 describe("birth reading composition", () => {
-  it("joins zodiac, weekday, and month group for a date after Songkran", () => {
+  it("joins the lunar date, astrology zodiac, and lunar month group", () => {
     const result = readBirth({ year: 1988, month: 11, day: 5 });
     assert.equal(result.ok, true);
     if (!result.ok) return;
+    assert.equal(result.reading.lunarLabel, "วันเสาร์ แรม ๑๑ ค่ำ เดือน ๑๑ ปีมะโรง");
     assert.equal(result.reading.yearName, "ปีมะโรง");
     assert.equal(result.reading.weekday, "เสาร์");
-    assert.equal(result.reading.beforeSongkran, false);
-    assert.deepEqual(result.reading.monthGroup.monthNames, ["พฤศจิกายน", "ธันวาคม", "มกราคม"]);
+    assert.equal(result.reading.zodiacRule, "month-5");
+    assert.deepEqual(result.reading.monthGroup.monthNames, ["เดือน 11", "เดือน 12", "เดือนอ้าย"]);
     assert.equal(result.reading.pair.status, "ready");
   });
 
-  it("steps the zodiac year back when the birthday is before 13 April", () => {
-    const result = readBirth({ year: 1996, month: 3, day: 1 });
-    assert.equal(result.ok, true);
-    if (!result.ok) return;
-    assert.equal(result.reading.yearName, "ปีกุน");
-    assert.equal(result.reading.zodiacYear, 1995);
-    assert.equal(result.reading.beforeSongkran, true);
-    assert.equal(result.reading.weekday, "ศุกร์");
-    assert.equal(result.reading.pair.status, "missing");
+  it("keeps the previous animal before waxing 1 of month 5, and switches with the certificate rule", () => {
+    const astrology = readBirth({ year: 1996, month: 3, day: 1 });
+    assert.equal(astrology.ok, true);
+    if (!astrology.ok) return;
+    assert.equal(astrology.reading.yearName, "ปีกุน");
+    assert.equal(astrology.reading.zodiacYear, 1995);
+    assert.equal(astrology.reading.weekday, "ศุกร์");
+    assert.match(astrology.reading.zodiacNote, /เดือน ๕/);
+
+    const certificate = readBirth({ year: 1996, month: 3, day: 1, zodiacRule: "month-1" });
+    assert.equal(certificate.ok, true);
+    if (!certificate.ok) return;
+    assert.equal(certificate.reading.yearName, "ปีชวด");
+    assert.equal(certificate.reading.zodiacYear, 1996);
+    assert.match(certificate.reading.zodiacNote, /เดือนอ้าย/);
   });
 
-  it("keeps an uncertain weekday reading visible", () => {
-    const result = readBirth({ year: 1990, month: 4, day: 15 });
-    assert.equal(result.ok, true);
-    if (!result.ok) return;
-    assert.equal(result.reading.yearName, "ปีมะเมีย");
-    assert.equal(result.reading.weekdayReading.uncertain, true);
-    assert.equal(result.reading.pair.status, "missing");
+  it("counts month 88 with month 8 and keeps an uncertain weekday reading visible", () => {
+    const leap = readBirth({ year: 2023, month: 8, day: 1 });
+    assert.equal(leap.ok, true);
+    if (!leap.ok) return;
+    assert.equal(leap.reading.lunarLabel, "วันอังคาร ขึ้น ๑๕ ค่ำ เดือน ๘๘ ปีเถาะ");
+    assert.equal(leap.reading.lunarMonth, 88);
+    assert.equal(leap.reading.countedAsBookMonth, true);
+    assert.deepEqual(leap.reading.monthGroup.monthNames, ["เดือน 8", "เดือน 9", "เดือน 10"]);
+
+    const uncertain = readBirth({ year: 1990, month: 4, day: 15 });
+    assert.equal(uncertain.ok, true);
+    if (!uncertain.ok) return;
+    assert.equal(uncertain.reading.yearName, "ปีมะเมีย");
+    assert.equal(uncertain.reading.weekdayReading.uncertain, true);
   });
 });

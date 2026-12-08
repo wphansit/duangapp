@@ -1,14 +1,20 @@
 import birthFortuneJson from "../data/birth-fortune.json";
 import weekdayFortuneJson from "../data/weekday-fortune.json";
-import { calendarMonthToBookMonth, describeBookMonth, monthGroupIdForBookMonth } from "../config/month-calendar";
+import { bookMonthForDate, describeBookMonth, monthCalendarMode, monthGroupIdForBookMonth } from "../config/month-calendar";
 import {
   formatThaiDate,
-  isSupportedYear,
   isValidDateParts,
   weekdayName,
   type WeekdayName,
 } from "./civil-date";
-import { isBeforeSongkran, zodiacIdFromDate, zodiacYearNumber, type ZodiacId } from "./zodiac-year";
+import { formatThaiLunarLine, isLunarSupportedYear, LUNAR_YEAR_MAX, LUNAR_YEAR_MIN, thaiLunarFromGregorian } from "./thai-lunar";
+import {
+  assignZodiac,
+  DEFAULT_ZODIAC_RULE,
+  zodiacDateNote,
+  type ZodiacId,
+  type ZodiacRule,
+} from "./zodiac-year";
 
 type MonthGroup = {
   id: string;
@@ -100,9 +106,13 @@ export type TextField = {
 
 export type BirthReading = {
   dateLabel: string;
+  lunarLabel: string;
+  lunarMonth: number;
+  countedAsBookMonth: boolean;
   weekday: WeekdayName;
   zodiacYear: number;
-  beforeSongkran: boolean;
+  zodiacRule: ZodiacRule;
+  zodiacNote: string;
   yearName: string;
   animal: string;
   yearElement: string;
@@ -168,18 +178,21 @@ export function readBirth(input: {
   year: number;
   month: number;
   day: number;
+  zodiacRule?: ZodiacRule;
 }): { ok: true; reading: BirthReading } | { ok: false; message: string } {
   if (!isValidDateParts(input.year, input.month, input.day)) {
     return { ok: false, message: "วันเกิดไม่ถูกต้อง" };
   }
-  if (!isSupportedYear(input.year)) {
-    return { ok: false, message: "ปีเกิดควรอยู่ระหว่าง ค.ศ. 1800 ถึง 2199" };
+  if (!isLunarSupportedYear(input.year)) {
+    return { ok: false, message: `วันเกิดที่แปลงเป็นวันจันทรคติได้ในแอปนี้อยู่ระหว่าง ค.ศ. ${LUNAR_YEAR_MIN} ถึง ${LUNAR_YEAR_MAX}` };
   }
 
-  const zodiacId = zodiacIdFromDate(input.year, input.month, input.day);
-  const year = birthFortune.years.find((item) => item.id === zodiacId);
+  const rule = input.zodiacRule ?? DEFAULT_ZODIAC_RULE;
+  const zodiac = assignZodiac(input.year, input.month, input.day, rule);
+  const year = birthFortune.years.find((item) => item.id === zodiac.id);
   const weekday = weekdayName(input.year, input.month, input.day);
-  const bookMonth = calendarMonthToBookMonth(input.month);
+  const lunar = thaiLunarFromGregorian(input.year, input.month, input.day);
+  const bookMonth = bookMonthForDate(input.year, input.month, input.day);
   const groupId = monthGroupIdForBookMonth(bookMonth, birthFortune.month_group_lookup);
   const monthGroup = year?.month_groups.find((item) => item.id === groupId);
   const weekdayReading = year?.weekdays.find((item) => item.day === weekday);
@@ -196,9 +209,19 @@ export function readBirth(input: {
     ok: true,
     reading: {
       dateLabel: formatThaiDate(input.year, input.month, input.day, weekday),
+      lunarLabel: formatThaiLunarLine({
+        weekday,
+        phase: lunar.phase,
+        kham: lunar.kham,
+        lunarMonth: lunar.lunarMonth,
+        yearName: year.name_th,
+      }),
+      lunarMonth: lunar.lunarMonth,
+      countedAsBookMonth: monthCalendarMode === "thai-lunar" && lunar.lunarMonth === 88,
       weekday,
-      zodiacYear: zodiacYearNumber(input.year, input.month, input.day),
-      beforeSongkran: isBeforeSongkran(input.month, input.day),
+      zodiacYear: zodiac.zodiacYear,
+      zodiacRule: rule,
+      zodiacNote: zodiacDateNote(zodiac),
       yearName: year.name_th,
       animal: year.animal_th,
       yearElement: year.element_th,

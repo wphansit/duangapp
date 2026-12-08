@@ -3,9 +3,11 @@
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { ShortNote } from "@/components/Disclaimer";
 import { UncertainMark } from "@/components/fortune/Marks";
-import { THAI_MONTHS, parseIsoDate, toAsciiDigits } from "@/lib/civil-date";
+import { ZodiacRuleField } from "@/components/fortune/ZodiacRuleField";
+import { parseIsoDate, toAsciiDigits } from "@/lib/civil-date";
 import { readSompong, type PersonQuery, type PersonView, type SombatView, type SompongReading } from "@/lib/sompong";
-import { SONGKRAN_DAY, SONGKRAN_MONTH } from "@/lib/zodiac-year";
+import { LUNAR_YEAR_MAX, LUNAR_YEAR_MIN } from "@/lib/thai-lunar";
+import { DEFAULT_ZODIAC_RULE, type ZodiacRule } from "@/lib/zodiac-year";
 
 type Mode = "date" | "year";
 
@@ -31,6 +33,7 @@ function toQuery(person: PersonForm, who: string): { ok: true; query: PersonQuer
 export function SompongReader() {
   const [first, setFirst] = useState<PersonForm>(emptyPerson);
   const [second, setSecond] = useState<PersonForm>(emptyPerson);
+  const [rule, setRule] = useState<ZodiacRule>(DEFAULT_ZODIAC_RULE);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState<SompongReading | null>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
@@ -49,7 +52,7 @@ export function SompongReader() {
       setError(right.message);
       return;
     }
-    const result = readSompong(left.query, right.query);
+    const result = readSompong(left.query, right.query, rule);
     if (!result.ok) {
       setReading(null);
       setError(result.message);
@@ -67,12 +70,12 @@ export function SompongReader() {
     <div className="space-y-6">
       <aside className="panel space-y-2 p-4 text-sm leading-relaxed text-mist">
         <p>
-          ถ้ากรอกวันเกิด ปีนักษัตรเปลี่ยนวันสงกรานต์ที่ {SONGKRAN_DAY} {THAI_MONTHS[SONGKRAN_MONTH - 1]}{" "}
-          คนเกิดก่อนวันนี้ใช้ปีของปีก่อนหน้า
+          ถ้ากรอกวันเกิด ปีนักษัตรตามโหราศาสตร์ไทยเปลี่ยนวันขึ้น ๑ ค่ำ เดือน ๕ ไม่ใช่วันสงกรานต์ที่ 13 เมษายน
+          สลับเป็นเกณฑ์สูติบัตรได้ ซึ่งเปลี่ยนวันขึ้น ๑ ค่ำ เดือนอ้าย
         </p>
         <p>
-          ถ้ากรอกเฉพาะปี จะนับปีนักษัตรตามเลขปีนั้นแบบหลังวันสงกรานต์ คนเกิดก่อน {SONGKRAN_DAY}{" "}
-          {THAI_MONTHS[SONGKRAN_MONTH - 1]} ให้กรอกวันเกิดหรือใส่ปีก่อนหน้า รับทั้ง ค.ศ. เช่น 1996 และ พ.ศ. เช่น 2539
+          ถ้ากรอกเฉพาะปี จะใช้ปีนักษัตรของเลขปีนั้นตรง ๆ เพราะไม่มีวันให้เทียบว่ารอดขึ้น ๑ ค่ำหรือยัง
+          รับทั้ง ค.ศ. เช่น 1996 และ พ.ศ. เช่น 2539 วันเกิดที่แปลงเป็นวันจันทรคติได้คือ ค.ศ. {LUNAR_YEAR_MIN}–{LUNAR_YEAR_MAX}
         </p>
       </aside>
 
@@ -81,6 +84,7 @@ export function SompongReader() {
           <PersonFields legend="คนที่ 1" person={first} onChange={setFirst} />
           <PersonFields legend="คนที่ 2" person={second} onChange={setSecond} />
         </div>
+        <ZodiacRuleField name="sompong-zodiac-rule" value={rule} onChange={setRule} />
         {error ? (
           <p role="alert" className="text-sm text-blush">
             {error}
@@ -139,8 +143,8 @@ function PersonFields({
           type="date"
           aria-label={`วันเกิด${legend}`}
           autoComplete="bday"
-          min="1800-01-01"
-          max="2199-12-31"
+          min={`${LUNAR_YEAR_MIN}-01-01`}
+          max={`${LUNAR_YEAR_MAX}-12-31`}
           value={person.date}
           onChange={(event) => onChange({ ...person, date: event.target.value })}
           className="w-full rounded-2xl border border-gold/30 bg-night/70 px-4 py-3 text-base text-cream"
@@ -160,13 +164,7 @@ function PersonFields({
 }
 
 function personLine(person: PersonView): string {
-  if (person.fromYearOnly) {
-    return `นับตามเลขปี ค.ศ. ${person.zodiacYear} แบบหลังวันสงกรานต์`;
-  }
-  if (person.beforeSongkran) {
-    return `เกิดก่อนสงกรานต์ จึงเป็นปีนักษัตร ค.ศ. ${person.zodiacYear}`;
-  }
-  return `ปีนักษัตร ค.ศ. ${person.zodiacYear}`;
+  return person.zodiacNote;
 }
 
 function SompongResult({
@@ -302,6 +300,7 @@ function PersonCard({ label, person }: { label: string; person: PersonView }) {
       <p className="mt-1 text-xl font-semibold text-cream">
         {person.yearName} · {person.animal}
       </p>
+      {person.lunarLabel ? <p className="mt-2 text-sm text-gold">{person.lunarLabel}</p> : null}
       <p className="mt-2 text-sm leading-relaxed text-mist">{personLine(person)}</p>
     </div>
   );

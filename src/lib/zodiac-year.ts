@@ -1,19 +1,15 @@
 /**
- * ปีนักษัตรในแอปนี้เปลี่ยนวันสงกรานต์ที่ 13 เมษายน
- * คนเกิดก่อนวันที่ 13 ใช้ปีนักษัตรของปี ค.ศ. ก่อนหน้า
- * คนเกิดตั้งแต่วันที่ 13 เมษายน ใช้ปีนักษัตรของปีนั้น
+ * ปีนักษัตรมีสองเกณฑ์
+ * - โหราศาสตร์ไทย: เปลี่ยนวันขึ้น ๑ ค่ำ เดือน ๕ (ราวมีนาคม–เมษายน)
+ * - สูติบัตร / ปฏิทินหลวง: เปลี่ยนวันขึ้น ๑ ค่ำ เดือนอ้าย (ราวพฤศจิกายน–ธันวาคม)
  *
- * ไม่ใช้เส้นตรุษจีน และไม่ใช้วันที่ 1 มกราคม
- * ปีที่กรอกเฉพาะตัวเลข (ไม่มีวันเดือน) ถือเป็นปีหลังสงกรานต์ของเลขปีนั้น
+ * ไม่ใช้เส้นตรุษจีน และไม่ใช้วันที่ 13 เมษายน
+ * ปีที่กรอกเฉพาะตัวเลขใช้ปีนักษัตรของเลขปีนั้นตรง ๆ เพราะไม่มีวันให้เทียบรอยต่อ
  */
 
-export const SONGKRAN_MONTH = 4;
-export const SONGKRAN_DAY = 13;
+import { formatThaiDate } from "./civil-date";
+import { addCivilDays, compareCivil, findWaxingFirst, type CivilParts } from "./thai-lunar";
 
-/**
- * ดัชนี = (ค.ศ. ของปีนักษัตร) mod 12
- * ตรวจกับปีที่รู้จัก: 1980/2016 วอก, 1984/1996/2020 ชวด, 2019 กุน, 2023 เถาะ, 2024 มะโรง, 2025 มะเส็ง, 2026 มะเมีย
- */
 export const ZODIAC_BY_MOD = [
   "wok",
   "raka",
@@ -31,13 +27,41 @@ export const ZODIAC_BY_MOD = [
 
 export type ZodiacId = (typeof ZODIAC_BY_MOD)[number];
 
-export function isBeforeSongkran(month: number, day: number): boolean {
-  return month < SONGKRAN_MONTH || (month === SONGKRAN_MONTH && day < SONGKRAN_DAY);
+/** month-5 = ขึ้น ๑ ค่ำ เดือน ๕, month-1 = ขึ้น ๑ ค่ำ เดือนอ้าย */
+export type ZodiacRule = "month-5" | "month-1";
+
+export const DEFAULT_ZODIAC_RULE: ZodiacRule = "month-5";
+
+const month5Cache = new Map<number, CivilParts>();
+const month1Cache = new Map<number, CivilParts>();
+
+function month5Boundary(year: number): CivilParts {
+  const cached = month5Cache.get(year);
+  if (cached) return cached;
+  const hits = findWaxingFirst({ year, month: 2, day: 1 }, { year, month: 5, day: 31 }, 5);
+  if (hits.length !== 1) {
+    throw new Error(`ไม่พบขึ้น ๑ ค่ำ เดือน ๕ ของ ค.ศ. ${year}`);
+  }
+  month5Cache.set(year, hits[0]);
+  return hits[0];
 }
 
-/** ปี ค.ศ. ที่ใช้หานักษัตรของวันเกิดนั้น */
-export function zodiacYearNumber(year: number, month: number, day: number): number {
-  return isBeforeSongkran(month, day) ? year - 1 : year;
+/** ขึ้น ๑ ค่ำ เดือนอ้ายที่เริ่มปีนักษัตรของเลขปีนั้น อยู่ระหว่างเดือน ๕ ของปีก่อนกับเดือน ๕ ของปีนี้ */
+function month1Boundary(animalYear: number): CivilParts {
+  const cached = month1Cache.get(animalYear);
+  if (cached) return cached;
+  const start = addCivilDays(month5Boundary(animalYear - 1), 1);
+  const end = addCivilDays(month5Boundary(animalYear), -1);
+  const hits = findWaxingFirst(start, end, 1);
+  if (hits.length !== 1) {
+    throw new Error(`ไม่พบขึ้น ๑ ค่ำ เดือนอ้ายของปีนักษัตร ค.ศ. ${animalYear}`);
+  }
+  month1Cache.set(animalYear, hits[0]);
+  return hits[0];
+}
+
+export function zodiacBoundary(animalYear: number, rule: ZodiacRule): CivilParts {
+  return rule === "month-5" ? month5Boundary(animalYear) : month1Boundary(animalYear);
 }
 
 export function zodiacIdFromYearNumber(zodiacYear: number): ZodiacId {
@@ -45,6 +69,35 @@ export function zodiacIdFromYearNumber(zodiacYear: number): ZodiacId {
   return ZODIAC_BY_MOD[mod];
 }
 
-export function zodiacIdFromDate(year: number, month: number, day: number): ZodiacId {
-  return zodiacIdFromYearNumber(zodiacYearNumber(year, month, day));
+export type ZodiacAssignment = {
+  id: ZodiacId;
+  zodiacYear: number;
+  boundary: CivilParts;
+  rule: ZodiacRule;
+};
+
+export function assignZodiac(year: number, month: number, day: number, rule: ZodiacRule = DEFAULT_ZODIAC_RULE): ZodiacAssignment {
+  const date = { year, month, day };
+  let zodiacYear = year - 1;
+  for (const candidate of [year - 1, year, year + 1]) {
+    if (compareCivil(date, zodiacBoundary(candidate, rule)) >= 0) zodiacYear = candidate;
+  }
+  return {
+    id: zodiacIdFromYearNumber(zodiacYear),
+    zodiacYear,
+    boundary: zodiacBoundary(zodiacYear, rule),
+    rule,
+  };
+}
+
+export function zodiacDateNote(assignment: ZodiacAssignment): string {
+  const when = formatThaiDate(assignment.boundary.year, assignment.boundary.month, assignment.boundary.day);
+  if (assignment.rule === "month-5") {
+    return `ใช้เกณฑ์โหราศาสตร์ไทย วันขึ้น ๑ ค่ำ เดือน ๕ รอบนี้ตรงกับ ${when} จึงนับเป็นปีนักษัตร ค.ศ. ${assignment.zodiacYear}`;
+  }
+  return `ใช้เกณฑ์สูติบัตร วันขึ้น ๑ ค่ำ เดือนอ้าย รอบนี้ตรงกับ ${when} จึงนับเป็นปีนักษัตร ค.ศ. ${assignment.zodiacYear}`;
+}
+
+export function zodiacYearOnlyNote(zodiacYear: number): string {
+  return `กรอกเฉพาะปี จึงใช้ปีนักษัตรของเลขปี ค.ศ. ${zodiacYear} โดยตรง ยังไม่มีวันเกิด จึงยังไม่เทียบกับวันขึ้น ๑ ค่ำ`;
 }

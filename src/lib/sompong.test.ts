@@ -67,13 +67,29 @@ describe("sompong rules", () => {
     assert.equal(result.reading.type.score, 3);
   });
 
-  it("counts a date before Songkran as the previous zodiac year", () => {
+  it("counts a date before waxing 1 of month 5 as the previous zodiac year", () => {
     const result = readSompong({ kind: "date", year: 1996, month: 3, day: 1 }, { kind: "year", year: 1996 });
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.reading.people[0].yearName, "ปีกุน");
-    assert.equal(result.reading.people[0].beforeSongkran, true);
+    assert.match(result.reading.people[0].zodiacNote, /ค\.ศ\. 1995/);
+    assert.equal(result.reading.people[0].lunarLabel?.includes("เดือน ๔"), true);
     assert.equal(result.reading.people[1].yearName, "ปีชวด");
     assert.equal(result.reading.people[1].fromYearOnly, true);
+    assert.match(result.reading.people[1].zodiacNote, /ยังไม่มีวันเกิด/);
+    assert.equal(result.reading.people[1].lunarLabel, null);
+  });
+
+  it("uses the birth-certificate boundary for a full date and leaves a year-only entry unchanged", () => {
+    const result = readSompong(
+      { kind: "date", year: 1996, month: 3, day: 1 },
+      { kind: "year", year: 1996 },
+      "month-1",
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.reading.people[0].yearName, "ปีชวด");
+    assert.equal(result.reading.people[1].yearName, "ปีชวด");
+    assert.match(result.reading.people[1].zodiacNote, /ยังไม่มีวันเกิด/);
   });
 });
