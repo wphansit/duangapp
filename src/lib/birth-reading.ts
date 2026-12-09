@@ -65,8 +65,8 @@ type BirthYear = {
   kwan_tree_uncertain?: boolean;
   overview: {
     summary: string;
-    male: string;
-    female: string;
+    male?: string;
+    female?: string;
     uncertain?: boolean;
   };
   month_groups: MonthGroup[];
@@ -121,8 +121,8 @@ export type BirthReading = {
   kwanTreeUncertain: boolean;
   overview: {
     summary: string;
-    male: string;
-    female: string;
+    male?: string;
+    female?: string;
     uncertain: boolean;
   };
   weekdayReading: {
