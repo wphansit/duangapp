@@ -3,12 +3,10 @@
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { ShortNote } from "@/components/Disclaimer";
 import { BulletList, FieldList, UncertainMark } from "@/components/fortune/Marks";
-import { ZodiacRuleField } from "@/components/fortune/ZodiacRuleField";
 import { monthCalendarMode } from "@/config/month-calendar";
 import { parseIsoDate } from "@/lib/civil-date";
 import { readBirth, type BirthReading } from "@/lib/birth-reading";
 import { LUNAR_YEAR_MAX, LUNAR_YEAR_MIN } from "@/lib/thai-lunar";
-import { DEFAULT_ZODIAC_RULE, type ZodiacRule } from "@/lib/zodiac-year";
 
 const ratingClass: Record<string, string> = {
   ดีมาก: "text-gold",
@@ -26,7 +24,6 @@ function joinThai(items: string[]): string {
 
 export function BirthReader() {
   const [date, setDate] = useState("");
-  const [rule, setRule] = useState<ZodiacRule>(DEFAULT_ZODIAC_RULE);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState<BirthReading | null>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
@@ -39,7 +36,7 @@ export function BirthReader() {
       setError("กรอกวันเดือนปีเกิดก่อนเปิดอ่าน");
       return;
     }
-    const result = readBirth({ ...parsed, zodiacRule: rule });
+    const result = readBirth(parsed);
     if (!result.ok) {
       setReading(null);
       setError(result.message);
@@ -56,14 +53,7 @@ export function BirthReader() {
   return (
     <div className="space-y-6">
       <aside className="panel space-y-2 p-4 text-sm leading-relaxed text-mist">
-        <p>
-          ปีนักษัตรตามโหราศาสตร์ไทยเปลี่ยนวันขึ้น ๑ ค่ำ เดือน ๕ ซึ่งเลื่อนไปมาในช่วงมีนาคมถึงเมษายน
-          ไม่ใช่วันสงกรานต์ที่ 13 เมษายน และไม่ใช่ตรุษจีน
-        </p>
-        <p>
-          สูติบัตรและปฏิทินหลวงเปลี่ยนปีนักษัตรวันขึ้น ๑ ค่ำ เดือนอ้าย ซึ่งมักตกในช่วงพฤศจิกายนถึงธันวาคม
-          สลับเกณฑ์ได้ด้านล่าง
-        </p>
+        <p>ปีนักษัตรนับตามปฏิทินสากล เปลี่ยนปีวันที่ 1 มกราคม จึงตรงกับเลขปีเกิดเสมอ</p>
         <p>
           {monthCalendarMode === "thai-lunar"
             ? "กลุ่มเดือนในตำราใช้เดือนจันทรคติไทย เดือนอ้ายเป็นเดือน 1 เดือนยี่เป็นเดือน 2 ไปจนถึงเดือน 12 ปีที่มีเดือน ๘๘ จะนับเดือนนั้นรวมกับเดือน 8 เพราะตำราไม่ได้แยกกลุ่มไว้"
@@ -102,7 +92,6 @@ export function BirthReader() {
             วันในสัปดาห์และวันจันทรคติคำนวณจากวันที่กรอก
           </p>
         </div>
-        <ZodiacRuleField name="birth-zodiac-rule" value={rule} onChange={setRule} />
         <div>
           {error ? (
             <p id="birth-error" role="alert" className="mt-2 text-sm text-blush">

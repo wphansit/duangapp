@@ -115,13 +115,24 @@ describe("birth reading composition", () => {
     assert.equal(result.reading.lunarLabel, "วันเสาร์ แรม ๑๑ ค่ำ เดือน ๑๑ ปีมะโรง");
     assert.equal(result.reading.yearName, "ปีมะโรง");
     assert.equal(result.reading.weekday, "เสาร์");
-    assert.equal(result.reading.zodiacRule, "month-5");
+    assert.equal(result.reading.zodiacRule, "gregorian");
     assert.deepEqual(result.reading.monthGroup.monthNames, ["เดือน 11", "เดือน 12", "เดือนอ้าย"]);
     assert.equal(result.reading.pair.status, "ready");
   });
 
+  it("uses the Gregorian year by default, so 1 January starts the new animal", () => {
+    const newYearsEve = readBirth({ year: 1995, month: 12, day: 31 });
+    const newYearsDay = readBirth({ year: 1996, month: 1, day: 1 });
+    assert.equal(newYearsEve.ok && newYearsDay.ok, true);
+    if (!newYearsEve.ok || !newYearsDay.ok) return;
+    assert.equal(newYearsEve.reading.yearName, "ปีกุน");
+    assert.equal(newYearsDay.reading.yearName, "ปีชวด");
+    assert.equal(newYearsDay.reading.zodiacYear, 1996);
+    assert.match(newYearsDay.reading.zodiacNote, /1 มกราคม/);
+  });
+
   it("keeps the previous animal before waxing 1 of month 5, and switches with the certificate rule", () => {
-    const astrology = readBirth({ year: 1996, month: 3, day: 1 });
+    const astrology = readBirth({ year: 1996, month: 3, day: 1, zodiacRule: "month-5" });
     assert.equal(astrology.ok, true);
     if (!astrology.ok) return;
     assert.equal(astrology.reading.yearName, "ปีกุน");
