@@ -67,8 +67,21 @@ describe("sompong rules", () => {
     assert.equal(result.reading.type.score, 3);
   });
 
-  it("counts a date before waxing 1 of month 5 as the previous zodiac year", () => {
+  it("uses the Gregorian year by default for a full date", () => {
     const result = readSompong({ kind: "date", year: 1996, month: 3, day: 1 }, { kind: "year", year: 1996 });
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.reading.people[0].yearName, "ปีชวด");
+    assert.match(result.reading.people[0].zodiacNote, /ค\.ศ\. 1996/);
+    assert.equal(result.reading.people[1].yearName, "ปีชวด");
+  });
+
+  it("counts a date before waxing 1 of month 5 as the previous zodiac year", () => {
+    const result = readSompong(
+      { kind: "date", year: 1996, month: 3, day: 1 },
+      { kind: "year", year: 1996 },
+      "month-5",
+    );
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.reading.people[0].yearName, "ปีกุน");

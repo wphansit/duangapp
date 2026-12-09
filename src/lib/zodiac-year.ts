@@ -1,5 +1,6 @@
 /**
- * ปีนักษัตรมีสองเกณฑ์
+ * ปีนักษัตรมีสามเกณฑ์
+ * - ปฏิทินสากล (ค่าที่แอปใช้): เปลี่ยนวันที่ 1 มกราคม ปีนักษัตรตรงกับเลขปี ค.ศ.
  * - โหราศาสตร์ไทย: เปลี่ยนวันขึ้น ๑ ค่ำ เดือน ๕ (ราวมีนาคม–เมษายน)
  * - สูติบัตร / ปฏิทินหลวง: เปลี่ยนวันขึ้น ๑ ค่ำ เดือนอ้าย (ราวพฤศจิกายน–ธันวาคม)
  *
@@ -27,10 +28,10 @@ export const ZODIAC_BY_MOD = [
 
 export type ZodiacId = (typeof ZODIAC_BY_MOD)[number];
 
-/** month-5 = ขึ้น ๑ ค่ำ เดือน ๕, month-1 = ขึ้น ๑ ค่ำ เดือนอ้าย */
-export type ZodiacRule = "month-5" | "month-1";
+/** gregorian = 1 มกราคม, month-5 = ขึ้น ๑ ค่ำ เดือน ๕, month-1 = ขึ้น ๑ ค่ำ เดือนอ้าย */
+export type ZodiacRule = "gregorian" | "month-5" | "month-1";
 
-export const DEFAULT_ZODIAC_RULE: ZodiacRule = "month-5";
+export const DEFAULT_ZODIAC_RULE: ZodiacRule = "gregorian";
 
 const month5Cache = new Map<number, CivilParts>();
 const month1Cache = new Map<number, CivilParts>();
@@ -61,6 +62,7 @@ function month1Boundary(animalYear: number): CivilParts {
 }
 
 export function zodiacBoundary(animalYear: number, rule: ZodiacRule): CivilParts {
+  if (rule === "gregorian") return { year: animalYear, month: 1, day: 1 };
   return rule === "month-5" ? month5Boundary(animalYear) : month1Boundary(animalYear);
 }
 
@@ -91,6 +93,9 @@ export function assignZodiac(year: number, month: number, day: number, rule: Zod
 }
 
 export function zodiacDateNote(assignment: ZodiacAssignment): string {
+  if (assignment.rule === "gregorian") {
+    return `ใช้ปฏิทินสากล ปีนักษัตรเปลี่ยนวันที่ 1 มกราคม จึงนับเป็นปีนักษัตร ค.ศ. ${assignment.zodiacYear}`;
+  }
   const when = formatThaiDate(assignment.boundary.year, assignment.boundary.month, assignment.boundary.day);
   if (assignment.rule === "month-5") {
     return `ใช้เกณฑ์โหราศาสตร์ไทย วันขึ้น ๑ ค่ำ เดือน ๕ รอบนี้ตรงกับ ${when} จึงนับเป็นปีนักษัตร ค.ศ. ${assignment.zodiacYear}`;
@@ -99,5 +104,5 @@ export function zodiacDateNote(assignment: ZodiacAssignment): string {
 }
 
 export function zodiacYearOnlyNote(zodiacYear: number): string {
-  return `กรอกเฉพาะปี จึงใช้ปีนักษัตรของเลขปี ค.ศ. ${zodiacYear} โดยตรง ยังไม่มีวันเกิด จึงยังไม่เทียบกับวันขึ้น ๑ ค่ำ`;
+  return `กรอกเฉพาะปี จึงใช้ปีนักษัตรของเลขปี ค.ศ. ${zodiacYear} โดยตรง ยังไม่มีวันเกิด`;
 }
