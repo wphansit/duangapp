@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ShortNote } from "@/components/Disclaimer";
 import { stickByNumber, type SiamSiStick, type StickLevel } from "@/data/siamsi-sticks";
 import { drawStickNumber } from "@/lib/draw";
+import { SiamSiCup, SiamSiStickArt } from "./SiamSiArt";
 
 const levelClass: Record<StickLevel, string> = {
   excellent: "text-gold border-gold/50",
@@ -45,15 +46,8 @@ export function SiamSiShaker() {
   return (
     <div className="space-y-5">
       <div className="panel px-4 py-6">
-        <div className={`relative mx-auto h-52 w-56 ${phase === "shaking" ? "rattling" : ""}`} aria-hidden="true">
-          {["a", "b", "c", "d", "e", "f", "g"].map((id, index) => (
-            <span
-              key={id}
-              className="absolute bottom-16 h-24 w-2 rounded-full bg-gradient-to-b from-[#f6e7b2] to-[#c4963a]"
-              style={{ left: `${22 + index * 8}%`, transform: `rotate(${(index - 3) * 7}deg)` }}
-            />
-          ))}
-          <div className="absolute inset-x-4 bottom-2 h-20 rounded-b-[4rem] border-2 border-gold/70 bg-gradient-to-b from-[#3a2268] to-[#120818]" />
+        <div className={`mx-auto w-48 ${phase === "shaking" ? "rattling" : ""}`} aria-hidden="true">
+          <SiamSiCup className="h-auto w-full" />
         </div>
         <p className="sr-only" aria-live="polite">
           {phase === "shaking" ? "กำลังเขย่าเซียมซี" : stick ? `ได้ไม้ที่ ${stick.number}` : "ยังไม่ได้เขย่า"}
@@ -71,9 +65,7 @@ export function SiamSiShaker() {
       {stick && phase === "revealed" ? (
         <article className="lift space-y-4" aria-live="polite">
           <div className="panel flex flex-col items-center px-5 py-6 text-center">
-            <div className="flex h-36 w-12 items-center justify-center rounded-full bg-gradient-to-b from-gold to-gold-deep text-night">
-              <span className="text-2xl font-semibold">{stick.number}</span>
-            </div>
+            <SiamSiStickArt number={stick.number} className="h-40 w-auto drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]" />
             <p className="mt-4 text-sm text-mist">ไม้ที่ {stick.number}</p>
             <h2 className="mt-1 text-2xl font-semibold text-cream">{stick.title}</h2>
             <p className={`mt-3 rounded-full border px-3 py-1 text-sm ${levelClass[stick.level]}`}>{stick.levelLabel}</p>
