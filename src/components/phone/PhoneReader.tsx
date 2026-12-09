@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { ShortNote } from "@/components/Disclaimer";
+import type { PairTone } from "@/data/phone-meanings";
 import {
   analyzePhone,
   formatPhone,
@@ -21,11 +22,17 @@ const gradeClass: Record<PhoneGradeKey, string> = {
   care: "text-blush",
 };
 
-function toneClass(score: number) {
-  if (score >= 80) return "text-gold";
-  if (score >= 62) return "text-cream";
-  return "text-blush";
-}
+const toneClass: Record<PairTone, string> = {
+  good: "text-gold",
+  mixed: "text-cream",
+  bad: "text-blush",
+};
+
+const toneLabel: Record<PairTone, string> = {
+  good: "คู่ดี",
+  mixed: "ก้ำกึ่ง",
+  bad: "ตำราเตือน",
+};
 
 export function PhoneReader() {
   const [value, setValue] = useState("");
@@ -125,31 +132,13 @@ export function PhoneReader() {
           </div>
 
           <article className="panel p-5">
-            <h3 className="font-semibold text-gold">เลขแกน {reading.root}</h3>
-            <p className="mt-1 text-xl font-semibold text-cream">{reading.rootMeaning.title}</p>
-            <p className="mt-2 text-sm leading-relaxed text-mist">{reading.rootMeaning.essence}</p>
-            <p className="mt-2 text-sm leading-relaxed text-cream">{reading.rootMeaning.advice}</p>
-            <p className="mt-4 text-sm leading-relaxed text-mist">
-              ผลรวม {addition} = {reading.sum}
-              {reading.steps.length > 1 ? ` แล้วยุบเป็น ${reading.steps.slice(1).join(" → ")}` : " ซึ่งเป็นเลขแกนอยู่แล้ว"}
-            </p>
-            {reading.echoes.length > 0 ? (
-              <ul className="mt-4 space-y-2 text-sm text-mist">
-                {reading.echoes.map((echo) => (
-                  <li key={echo.digit}>
-                    เลข {echo.digit} ปรากฏ {echo.count} ครั้ง เรื่อง «{echo.meaning.title}» จึงถูกย้ำในเบอร์นี้
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </article>
-
-          <article className="panel p-5">
-            <h3 className="font-semibold text-cream">คู่เลขเรียง</h3>
+            <h3 className="font-semibold text-cream">คู่เลขเจ็ดหลักท้าย</h3>
             <p className="mt-2 text-sm leading-relaxed text-mist">
-              อ่านทีละสองหลักที่เหลื่อมกัน คู่ท้าย {reading.tail.pair} «{reading.tail.title}» ดังสุด
-              {reading.best.pair !== reading.tail.pair ? ` คู่ที่หนุนสุดคือ ${reading.best.pair}` : ""}
-              {reading.concern.pair !== reading.best.pair ? ` และคู่ที่ควรดูให้ดีคือ ${reading.concern.pair}` : ""}
+              อ่านทีละสองหลักที่เหลื่อมกันจากเลข {reading.digits.slice(3)} คู่ท้าย {reading.tail.pair} มีน้ำหนักมากสุด
+              {reading.best.pair !== reading.tail.pair ? ` คู่ที่ดีสุดคือ ${reading.best.pair}` : ""}
+              {reading.concern.tone !== "good" && reading.concern.pair !== reading.best.pair
+                ? ` และคู่ที่ควรดูให้ดีคือ ${reading.concern.pair}`
+                : ""}
             </p>
             <ol className="mt-3 divide-y divide-white/10">
               {reading.pairs.map((pair) => (
@@ -162,14 +151,40 @@ export function PhoneReader() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="font-medium text-cream">{pair.title}</p>
-                      <p className={`text-sm tabular-nums ${toneClass(pair.score)}`}>{pair.score}</p>
+                      <p className={`shrink-0 text-sm ${toneClass[pair.tone]}`}>{toneLabel[pair.tone]}</p>
                     </div>
                     <p className="mt-1 text-sm leading-relaxed text-mist">{pair.text}</p>
                   </div>
                 </li>
               ))}
             </ol>
+            {reading.echoes.length > 0 ? (
+              <ul className="mt-4 space-y-2 text-sm text-mist">
+                {reading.echoes.map((echo) => (
+                  <li key={echo.digit}>
+                    เลข {echo.digit} ({echo.meaning.title}) ปรากฏ {echo.count} ครั้งในเจ็ดหลักท้าย เรื่อง
+                    {echo.meaning.essence}จึงถูกย้ำในเบอร์นี้
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </article>
+
+          <article className="panel p-5">
+            <h3 className="font-semibold text-gold">ผลรวม {reading.sum}</h3>
+            <p className={`mt-1 text-xl font-semibold ${reading.sumMeaning.good ? "text-cream" : "text-mist"}`}>
+              {reading.sumMeaning.good ? "ผลรวมดีตามตำรา" : "ผลรวมกลางๆ"}
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-mist">{reading.sumMeaning.text}</p>
+            <p className="mt-4 text-sm leading-relaxed text-mist">
+              {addition} = {reading.sum}
+            </p>
+          </article>
+
+          <p className="text-xs leading-relaxed text-mist/80">
+            ความหมายคู่เลขยึดตามเลขศาสตร์เบอร์มงคลของไทย ซึ่งแต่ละสำนักให้ไว้ไม่ตรงกันทุกคู่
+            คะแนนรวมเป็นการถ่วงน้ำหนักของดวงแอปเอง ใช้อ่านเพื่อความบันเทิง
+          </p>
           <ShortNote />
         </section>
       ) : null}

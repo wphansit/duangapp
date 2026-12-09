@@ -1,13 +1,28 @@
-import { digitMeanings, pairMeanings, type DigitMeaning, type PairMeaning } from "@/data/phone-meanings";
+import {
+  digitMeanings,
+  pairMeanings,
+  sumMeaningFor,
+  type DigitMeaning,
+  type PairMeaning,
+  type SumMeaning,
+} from "@/data/phone-meanings";
 
 const THAI_DIGITS = "๐๑๒๓๔๕๖๗๘๙";
 
-/** คู่ต้นเบา คู่ท้ายดังสุด ในระบบคะแนนของดวงแอป */
-const PAIR_WEIGHTS = [1, 1.05, 1.1, 1.15, 1.25, 1.4, 1.55, 1.75, 2.1];
+/** เลขศาสตร์เบอร์มงคลอ่านเจ็ดหลักท้าย สามหลักแรกเป็นรหัสเครือข่ายจึงไม่นำมาอ่านคู่ */
+export const PAIR_START = 3;
 
-export const pairSlotLabels = ["คู่ต้น", "คู่สอง", "คู่สาม", "คู่สี่", "คู่ห้า", "คู่หก", "คู่เจ็ด", "คู่แปด", "คู่ท้าย"];
+/** หกคู่ที่เหลื่อมกันในเจ็ดหลักท้าย คู่ท้ายมีน้ำหนักมากสุด */
+const PAIR_WEIGHTS = [1, 1.1, 1.2, 1.4, 1.7, 2.2];
 
-export const pairLoudness = ["เบา", "เบา", "กลาง", "กลาง", "กลาง", "ดัง", "ดัง", "ดังมาก", "ดังสุด"];
+/** ผลรวมเป็นส่วนประกอบรอง คู่เลขเป็นหลัก */
+const SUM_SHARE = 0.15;
+const SUM_SCORE_GOOD = 92;
+const SUM_SCORE_PLAIN = 62;
+
+export const pairSlotLabels = ["คู่แรก", "คู่สอง", "คู่สาม", "คู่สี่", "คู่ห้า", "คู่ท้าย"];
+
+export const pairLoudness = ["เบา", "เบา", "กลาง", "กลาง", "ดัง", "ดังสุด"];
 
 export type PhoneGradeKey = "high" | "good" | "mid" | "low" | "care";
 
@@ -32,9 +47,7 @@ export type PhoneReading = {
   digits: string;
   formatted: string;
   sum: number;
-  steps: number[];
-  root: number;
-  rootMeaning: DigitMeaning;
+  sumMeaning: SumMeaning;
   pairs: PairReading[];
   echoes: DigitEcho[];
   score: number;
@@ -76,73 +89,63 @@ export function validatePhone(
   return { ok: true, digits };
 }
 
-export function collapseSteps(sum: number): number[] {
-  const steps = [sum];
-  let value = sum;
-  while (value > 9) {
-    value = [...String(value)].reduce((total, digit) => total + Number(digit), 0);
-    steps.push(value);
-  }
-  return steps;
-}
-
 export function gradeFor(score: number): PhoneGrade {
-  if (score >= 85) {
+  if (score >= 82) {
     return {
       key: "high",
       label: "มงคลเด่น",
-      summary: "คู่เลขส่วนใหญ่ไหลไปทางเดียวกัน โดยเฉพาะช่วงท้ายเบอร์",
+      summary: "คู่เลขส่วนใหญ่เป็นคู่ดีตามตำรา โดยเฉพาะช่วงท้ายเบอร์",
     };
   }
-  if (score >= 72) {
+  if (score >= 70) {
     return {
       key: "good",
-      label: "ราบรื่น",
-      summary: "จังหวะโดยรวมใช้ได้ มีบางคู่ที่ควรเดินช้าลง",
+      label: "ดี",
+      summary: "คู่ดีมากกว่าคู่เสีย มีบางคู่ที่ตำราเตือนไว้",
     };
   }
   if (score >= 58) {
     return {
       key: "mid",
-      label: "สายกลาง",
-      summary: "มีทั้งช่วงที่หนุนและช่วงที่สะดุด สลับกันไป",
+      label: "ปานกลาง",
+      summary: "มีทั้งคู่ดีและคู่ที่ตำราเตือน ปนกันพอๆ กัน",
     };
   }
-  if (score >= 45) {
+  if (score >= 46) {
     return {
       key: "low",
-      label: "ต้องประคอง",
-      summary: "เบอร์นี้เรียกความพยายามมากกว่าโชคช่วย ใช้เป็นเครื่องเตือนใจได้ดี",
+      label: "ควรระวัง",
+      summary: "คู่ที่ตำราเตือนมีมากกว่าคู่ดี อ่านเป็นข้อเตือนใจได้",
     };
   }
   return {
     key: "care",
-    label: "จังหวะหนัก",
-    summary: "คู่เลขท้ายดึงคะแนนลง เหมาะกับการทบทวนมากกว่าการเร่ง",
+    label: "ตำราไม่นิยม",
+    summary: "คู่เลขส่วนใหญ่เป็นคู่ที่ตำราเตือน โดยเฉพาะช่วงท้ายเบอร์ เป็นความเชื่อ ไม่ใช่คำตัดสิน",
   };
 }
 
 export function analyzePhone(digits: string): PhoneReading {
   const numbers = [...digits].map(Number);
   const sum = numbers.reduce((total, digit) => total + digit, 0);
-  const steps = collapseSteps(sum);
-  const root = steps[steps.length - 1];
-  const rootMeaning = digitMeanings[root];
+  const sumMeaning = sumMeaningFor(sum);
 
   let weighted = 0;
   let weightTotal = 0;
   const pairs: PairReading[] = PAIR_WEIGHTS.map((weight, index) => {
-    const pair = digits.slice(index, index + 2);
-    const meaning = pairMeanings[pair];
+    const start = PAIR_START + index;
+    const meaning = pairMeanings[digits.slice(start, start + 2)];
     weighted += meaning.score * weight;
     weightTotal += weight;
     return { ...meaning, index, weight };
   });
 
   const pairScore = weighted / weightTotal;
-  const score = Math.round(pairScore * 0.78 + rootMeaning.score * 0.22);
+  const sumScore = sumMeaning.good ? SUM_SCORE_GOOD : SUM_SCORE_PLAIN;
+  const score = Math.round(pairScore * (1 - SUM_SHARE) + sumScore * SUM_SHARE);
+
   const counts = new Map<number, number>();
-  for (const digit of numbers) {
+  for (const digit of numbers.slice(PAIR_START)) {
     counts.set(digit, (counts.get(digit) ?? 0) + 1);
   }
 
@@ -150,7 +153,7 @@ export function analyzePhone(digits: string): PhoneReading {
     .filter(([, count]) => count >= 3)
     .map(([digit, count]) => ({ digit, count, meaning: digitMeanings[digit] }));
 
-  const tail = pairs[8];
+  const tail = pairs[pairs.length - 1];
   const best = pairs.reduce((current, item) => (item.score > current.score ? item : current));
   const concern = pairs.reduce((current, item) => (item.score < current.score ? item : current));
 
@@ -158,9 +161,7 @@ export function analyzePhone(digits: string): PhoneReading {
     digits,
     formatted: formatPhone(digits),
     sum,
-    steps,
-    root,
-    rootMeaning,
+    sumMeaning,
     pairs,
     echoes,
     score,
