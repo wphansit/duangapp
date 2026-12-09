@@ -16,6 +16,9 @@ const ratingClass: Record<string, string> = {
   เสี่ยง: "text-blush",
 };
 
+/** ระดับที่ตำราให้โทนหนัก แสดงคำอธิบายกำกับเพื่อไม่ให้อ่านเป็นคำตัดสิน */
+const HARD_RATINGS = new Set(["ลำบาก", "เสี่ยง"]);
+
 function joinThai(items: string[]): string {
   if (items.length <= 1) return items[0] ?? "";
   if (items.length === 2) return `${items[0]} และ ${items[1]}`;
@@ -53,6 +56,10 @@ export function BirthReader() {
   return (
     <div className="space-y-6">
       <aside className="panel space-y-2 p-4 text-sm leading-relaxed text-mist">
+        <p>
+          คำอ่านหน้านี้เรียบเรียงจากตำราพรหมชาติฉบับพิมพ์ พ.ศ. 2503 จึงพูดถึงอาชีพและฐานะแบบสมัยนั้น เช่น รับราชการ
+          ทำไร่นา มีบริวาร ให้เทียบกับงานและชีวิตปัจจุบันเอง
+        </p>
         <p>ปีนักษัตรนับตามปฏิทินสากล เปลี่ยนปีวันที่ 1 มกราคม จึงตรงกับเลขปีเกิดเสมอ</p>
         <p>
           {monthCalendarMode === "thai-lunar"
@@ -166,16 +173,22 @@ function BirthResult({
           </p>
         ) : null}
         <p className="mt-3 text-sm leading-relaxed text-mist">{reading.overview.summary}</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <p className="text-xs text-gold">ชาย</p>
-            <p className="mt-1 text-sm leading-relaxed text-cream">{reading.overview.male}</p>
+        {reading.overview.male || reading.overview.female ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {reading.overview.male ? (
+              <div>
+                <p className="text-xs text-gold">ตำรากล่าวถึงฝ่ายชาย</p>
+                <p className="mt-1 text-sm leading-relaxed text-cream">{reading.overview.male}</p>
+              </div>
+            ) : null}
+            {reading.overview.female ? (
+              <div>
+                <p className="text-xs text-gold">ตำรากล่าวถึงฝ่ายหญิง</p>
+                <p className="mt-1 text-sm leading-relaxed text-cream">{reading.overview.female}</p>
+              </div>
+            ) : null}
           </div>
-          <div>
-            <p className="text-xs text-gold">หญิง</p>
-            <p className="mt-1 text-sm leading-relaxed text-cream">{reading.overview.female}</p>
-          </div>
-        </div>
+        ) : null}
       </article>
 
       <article className="panel p-5">
@@ -189,6 +202,12 @@ function BirthResult({
           </p>
         ) : null}
         <p className="mt-3 text-sm leading-relaxed text-mist">{reading.weekdayReading.summary}</p>
+        {HARD_RATINGS.has(reading.weekdayReading.rating) ? (
+          <p className="mt-3 border-t border-gold/15 pt-3 text-xs leading-relaxed text-mist/80">
+            ตำราเก่าใช้ถ้อยคำตรงและแรง ราวครึ่งหนึ่งของคู่ปีกับวันเกิดได้ระดับนี้ อ่านเป็นข้อเตือนใจให้รอบคอบ
+            ไม่ใช่คำตัดสินชีวิต
+          </p>
+        ) : null}
       </article>
 
       <article className="panel p-5">
